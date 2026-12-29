@@ -45,12 +45,26 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build Debug APK
+      - name: Build APK (Release Signed if secrets exist, else Debug)
         working-directory: ${{ env.BUILD_DIR }}
-        run: gradle assembleDebug --no-daemon
-
-      - name: Copy APK with fixed public name
-        run: cp "${{ env.BUILD_DIR }}/app/build/outputs/apk/debug/app-debug.apk" ShahinBaqiyat.apk
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "Building Release Signed APK..."
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/release.jks"
+            export KEYSTORE_FILE="$GITHUB_WORKSPACE/release.jks"
+            gradle assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/ShahinBaqiyat.apk"
+            rm -f "$GITHUB_WORKSPACE/release.jks"
+          else
+            echo "Release secrets not configured yet; falling back to Debug APK..."
+            gradle assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/ShahinBaqiyat.apk"
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
