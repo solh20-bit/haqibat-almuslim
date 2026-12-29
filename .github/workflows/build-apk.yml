@@ -12,10 +12,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unpack project ZIP if present
+      - name: Unpack latest project ZIP
         run: |
-          if [ -f "HaqibatAlMuslim_Android_Offline.zip" ]; then
-            unzip -qo HaqibatAlMuslim_Android_Offline.zip -d project_src
+          ZIP_FILE=$(ls -1t *.zip 2>/dev/null | head -n 1)
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Found ZIP: $ZIP_FILE"
+            rm -rf project_src
+            mkdir -p project_src
+            unzip -qo "$ZIP_FILE" -d project_src
             BUILD_DIR="project_src"
           else
             BUILD_DIR="."
